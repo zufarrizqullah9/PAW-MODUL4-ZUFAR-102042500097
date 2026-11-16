@@ -1,3 +1,70 @@
+@php
+    $query = \App\Models\Buku::query();
+
+    // 1. Pencarian berdasarkan judul, penulis, atau penerbit
+    if (request()->filled('search')) {
+        $search = request('search');
+        $query->where(function ($q) use ($search) {
+            $q->where('judul', 'like', "%{$search}%")
+              ->orWhere('penulis', 'like', "%{$search}%")
+              ->orWhere('penerbit', 'like', "%{$search}%");
+        });
+    }
+
+    // 2. Filter penerbit dan ketersediaan stok
+    if (request()->filled('penerbit')) {
+        $query->where('penerbit', request('penerbit'));
+    }
+
+    if (request()->filled('status')) {
+        if (request('status') === 'tersedia') {
+            $query->where('stok', '>', 0);
+        } elseif (request('status') === 'habis') {
+            $query->where('stok', '<=', 0);
+        }
+    }
+
+    // 3. Pengurutan data (default: terbaru)
+    switch (request('sort')) {
+        case 'judul_asc':
+            $query->orderBy('judul', 'asc');
+            break;
+        case 'judul_desc':
+            $query->orderBy('judul', 'desc');
+            break;
+        case 'tahun_desc':
+            $query->orderBy('tahun_terbit', 'desc');
+            break;
+        case 'tahun_asc':
+            $query->orderBy('tahun_terbit', 'asc');
+            break;
+        case 'stok_desc':
+            $query->orderBy('stok', 'desc');
+            break;
+        default:
+            $query->latest();
+            break;
+    }
+
+    // 4. Paginasi 8 data dengan parameter URL tetap terjaga
+    $buku = $query->paginate(8)->withQueryString();
+
+    // 5. Daftar penerbit unik untuk dropdown filter
+    $listPenerbit = \App\Models\Buku::whereNotNull('penerbit')
+        ->where('penerbit', '!=', '')
+        ->distinct()
+        ->orderBy('penerbit', 'asc')
+        ->pluck('penerbit');
+
+    // Label sort untuk ringkasan filter
+    $labelSort = [
+        'judul_asc'  => 'Judul (A - Z)',
+        'judul_desc' => 'Judul (Z - A)',
+        'tahun_desc' => 'Tahun (Terbaru)',
+        'tahun_asc'  => 'Tahun (Terlama)',
+        'stok_desc'  => 'Stok Terbanyak',
+    ];
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -101,7 +168,6 @@
             <h1 class="fw-bold">Katalog Koleksi Buku</h1>
             <p class="text-muted">Temukan dan pinjam buku referensi perkuliahan terbaikmu</p>
 
-            {{-- TODO 10: Lengkapi form pencarian, filter status/penerbit, dan sorting di bawah ini --}}
             <div class="row justify-content-center mt-4">
                 <div class="col-lg-11">
                     <form action="{{ url()->current() }}" method="GET" class="card shadow-sm border-0 p-3 bg-light text-start">
@@ -112,8 +178,8 @@
                                     <span class="input-group-text bg-white border-end-0">
                                         <i class="bi bi-search text-muted"></i>
                                     </span>
-                                    <input type="text" name="search" class="form-control border-start-0" 
-                                           placeholder="Cari judul, penulis..." 
+                                    <input type="text" name="search" class="form-control border-start-0"
+                                           placeholder="Cari judul, penulis..."
                                            value="{{ request('search') }}">
                                 </div>
                             </div>
@@ -155,7 +221,7 @@
                                 </select>
                             </div>
 
-                            {{-- Tombol Reset --}}
+                            {{-- Tombol Reset / Terapkan --}}
                             <div class="col-md-1 d-flex">
                                 @if(request('search') || request('penerbit') || request('status') || request('sort'))
                                     <a href="{{ url()->current() }}" class="btn btn-outline-danger w-100" title="Reset Semua Filter">
@@ -174,11 +240,11 @@
 
             @if(request('search') || request('penerbit') || request('status') || request('sort'))
                 <p class="text-muted mt-3 small">
-                    Menampilkan hasil filter: 
+                    Menampilkan hasil filter:
                     @if(request('search')) pencarian <strong>"{{ request('search') }}"</strong>@endif
                     @if(request('penerbit')) &bull; penerbit <strong>"{{ request('penerbit') }}"</strong>@endif
                     @if(request('status')) &bull; status <strong>"{{ request('status') === 'tersedia' ? 'Stok Tersedia' : 'Stok Habis' }}"</strong>@endif
-                    @if(request('sort')) &bull; urutan <strong>"{{ request('sort') }}"</strong>@endif
+                    @if(request('sort')) &bull; urutan <strong>"{{ $labelSort[request('sort')] ?? request('sort') }}"</strong>@endif
                     &mdash; ditemukan <strong>{{ $buku->total() }}</strong> buku
                 </p>
             @endif
@@ -219,7 +285,7 @@
             <div class="col-12 text-center py-5">
                 <i class="bi bi-search fs-1 text-muted d-block mb-3"></i>
                 <p class="text-muted fs-5">Buku tidak ditemukan.</p>
-                @if(request('search'))
+                @if(request('search') || request('penerbit') || request('status'))
                     <a href="{{ route('home') }}" class="btn btn-outline-primary btn-sm">Lihat Semua Buku</a>
                 @endif
             </div>
@@ -243,4 +309,3 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
-

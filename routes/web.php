@@ -14,7 +14,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/katalog/{buku}', [HomeController::class, 'show'])->name('buku.publik.show');
 
-// Rute Autentikasi (Hanya untuk pengguna yang belum login)
+// ============================================================
+// 2. AUTH ROUTES
+// ============================================================
+// Hanya untuk pengguna yang belum login
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
@@ -22,14 +25,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
 });
 
-// Logout (Hanya untuk pengguna yang sudah login)
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+// Logout (hanya untuk pengguna yang sudah login)
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->name('logout')
+    ->middleware('auth');
 
 // ============================================================
-// 2. ADMIN ROUTES
+// 3. ADMIN ROUTES (harus login dan memiliki role admin)
 // ============================================================
-// TODO: Tambahkan proteksi middleware 'role:admin' pada grup rute admin di bawah ini
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'role:admin'])->group(function () {
 
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -44,4 +48,3 @@ Route::middleware(['auth'])->group(function () {
     Route::resource('peminjaman', PeminjamanController::class);
     Route::put('/peminjaman/{peminjaman}/kembali', [PeminjamanController::class, 'kembali'])->name('peminjaman.kembali');
 });
-
